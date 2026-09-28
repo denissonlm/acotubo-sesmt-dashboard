@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { Accident } from '../types';
 import { LOGO_BASE64 } from '../constants';
+import { calculateSafetyRecords } from '../utils/dataLoader';
 
 interface MonthDrilldownPrintViewProps {
   accidents: Accident[];
@@ -95,11 +96,39 @@ export const MonthDrilldownPrintView: React.FC<MonthDrilldownPrintViewProps> = (
     return data;
   }, [monthAccidents, year, month, metric]);
 
-  // Dia de pico
-  const peakDay = useMemo(() => {
-    if (dailyChartData.length === 0) return null;
-    return [...dailyChartData].sort((a, b) => b.value - a.value)[0];
-  }, [dailyChartData]);
+  // Referência de data para o cálculo de dias sem acidentes:
+  // Se o mês for o mês corrente (ou futuro), utiliza o momento atual (hoje).
+  // Se for um mês passado concluído, utiliza o encerramento daquele mês.
+  const referenceDate = useMemo(() => {
+    const now = new Date();
+    const isCurrentOrFuture = year > now.getFullYear() || (year === now.getFullYear() && month >= (now.getMonth() + 1));
+    if (isCurrentOrFuture) {
+      return now;
+    }
+    return new Date(year, month, 0, 23, 59, 59);
+  }, [year, month]);
+
+  const safetyRecords = useMemo(() => {
+    const refTime = referenceDate.getTime();
+    const eligibleAccidents = filteredAccidents.filter(a => {
+      const d = a.date instanceof Date ? a.date.getTime() : new Date(a.date).getTime();
+      return d <= refTime;
+    });
+    return calculateSafetyRecords(eligibleAccidents, referenceDate);
+  }, [filteredAccidents, referenceDate]);
+
+  const lastDateFormatted = useMemo(() => {
+    if (!safetyRecords.lastAccidentDate) return null;
+    const d = new Date(safetyRecords.lastAccidentDate);
+    const ref = new Date(referenceDate);
+    if (d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth() && d.getDate() === ref.getDate()) {
+      return 'Hoje';
+    }
+    if (d.getFullYear() === year) {
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    }
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  }, [safetyRecords.lastAccidentDate, referenceDate, year]);
 
   const filterSubtitle = useMemo(() => {
     const parts = [];
@@ -229,21 +258,42 @@ export const MonthDrilldownPrintView: React.FC<MonthDrilldownPrintViewProps> = (
               </span>
             </div>
 
-            {/* Card 3: Pico do Mês */}
-            <div className="panel-premium" style={{ padding: '0.4rem 0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderLeft: '4px solid #F59E0B' }}>
+            {/* Card 3: Dias sem Acidentes */}
+            <div 
+              className="panel-premium" 
+              style={{ 
+                padding: '0.4rem 0.75rem', 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'space-between', 
+                borderLeft: `4px solid ${safetyRecords.currentStreak > 0 ? '#10B981' : '#EF4444'}` 
+              }}
+            >
               <div>
-                <span style={{ fontSize: '0.55rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>MAIOR OCORRÊNCIA</span>
-                <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#D97706', lineHeight: 1.1, marginTop: '2px' }}>
-                  {peakDay && peakDay.value > 0 ? `Dia ${peakDay.day}` : '—'}
+                <span style={{ fontSize: '0.55rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>DIAS SEM ACIDENTES</span>
+                <div style={{ fontSize: '1.35rem', fontWeight: 900, color: safetyRecords.currentStreak > 0 ? '#10B981' : '#EF4444', lineHeight: 1, marginTop: '2px', display: 'flex', alignItems: 'baseline', gap: '3px' }}>
+                  <span>{safetyRecords.currentStreak}</span>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: safetyRecords.currentStreak > 0 ? '#059669' : '#DC2626' }}>
+                    {safetyRecords.currentStreak === 1 ? 'dia' : 'dias'}
+                  </span>
                 </div>
               </div>
-              <span style={{ fontSize: '0.6rem', fontWeight: 800, color: '#64748B', background: '#F8FAFC', padding: '2px 6px', borderRadius: '4px', border: '1px solid #E2E8F0' }}>
-                {peakDay && peakDay.value > 0 ? `${peakDay.value} ${metric === 'accidents' ? 'acd' : 'dias'}` : 'Sem picos'}
+              <span style={{ 
+                fontSize: '0.6rem', 
+                fontWeight: 800, 
+                color: safetyRecords.currentStreak > 0 ? '#059669' : '#DC2626', 
+                background: safetyRecords.currentStreak > 0 ? '#ECFDF5' : '#FEF2F2', 
+                padding: '2px 6px', 
+                borderRadius: '4px', 
+                border: `1px solid ${safetyRecords.currentStreak > 0 ? '#A7F3D0' : '#FECACA'}`,
+                whiteSpace: 'nowrap'
+              }}>
+                {lastDateFormatted ? `Último: ${lastDateFormatted}` : 'Acidente Zero'}
               </span>
             </div>
 
             {/* Card 4: Fator Causal */}
-            <div className="panel-premium" style={{ padding: '0.4rem 0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderLeft: '4px solid #10B981' }}>
+            <div className="panel-premium" style={{ padding: '0.4rem 0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderLeft: '4px solid #F59E0B' }}>
               <div>
                 <span style={{ fontSize: '0.55rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>CAUSA PREDOMINANTE</span>
                 <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#0F172A', lineHeight: 1.1, marginTop: '2px' }}>
