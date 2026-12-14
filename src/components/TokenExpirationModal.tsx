@@ -8,9 +8,9 @@ interface TokenExpirationModalProps {
   onClose: () => void;
 }
 
-// Data de expiração do token gerado no Supabase (20 de Dezembro de 2026)
-export const TOKEN_EXPIRATION_DATE = new Date('2026-12-20T23:59:59');
-// Início do aviso: 7 dias antes (13 de Dezembro de 2026)
+// Data de expiração do token gerado no Supabase (14 de Março de 2027 - 90 dias a partir de 14/12/2026)
+export const TOKEN_EXPIRATION_DATE = new Date('2027-03-14T23:59:59');
+// Início do aviso: 7 dias antes (07 de Março de 2027)
 export const WARNING_DAYS_BEFORE = 7;
 
 export const checkTokenNeedsRenewal = (now: Date = new Date()): {
@@ -115,7 +115,7 @@ export const TokenExpirationModal: React.FC<TokenExpirationModalProps> = ({
                   : 'Gerenciamento de Token Supabase (MCP)'}
               </h2>
               <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: '#94a3b8' }}>
-                Data limite registrada: <strong style={{ color: '#f1f5f9' }}>20 de Dezembro de 2026</strong>
+                Data limite registrada: <strong style={{ color: '#f1f5f9' }}>14 de Março de 2027</strong>
               </p>
             </div>
           </div>
